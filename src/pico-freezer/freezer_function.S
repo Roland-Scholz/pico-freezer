@@ -37,6 +37,8 @@
 .equ ADR_CHIPS_D700, 0x0000d700
 
 @------------------------------------------------------------------------------------------------------------------
+@ phi2 = 283/566ns
+@
 @-- freezer control
 @	constant freezer_address_01x               : std_logic_vector(15 downto  0) := "11010111000-----"; -- D700-D71F
 @	constant freezer_rom_bankselect_address    : std_logic_vector(15 downto  0) := "1101011101------"; -- D740-D77F
@@ -73,14 +75,9 @@
 .equ FRZ_STATE_ENABLED, 0x00000008
 .equ FRZ_STATE_TEMP_DISABLED, 0x0000000C
 
-@--------------------------------------------------
-@ PAL PHI2 ~= 565ns (1.77MHz), 142 Pico cycles at 250MHz (rounded up)
-@ PHI2/2 ~= 283ns, 71 Pico cycles at 250MHz (rounded up)
-@ CPU addresses will we valid after 140ns after PHI2 low
-@ write Data will be available after 100ns after PHI2 high
-@ read Data must be provided min. 50ns before phi2 low
-@--------------------------------------------------
-
+@============================================================
+@
+@============================================================
 freezer_function:
 
     cpsid i                         @1      turn off all interrupts
@@ -93,20 +90,16 @@ freezer_function:
     str r2, [r6, #SIO_GPIO_OUT_SET] @ 2     set REF and DATA_OE high
     str r2, [r6, #SIO_GPIO_OE]      @ 2     make REF and DATA_OE output
 
-loop:
-@    b loop
-@ establish base addresses
-@ r7: freezer_vars
-@ r6: SIO base
-
-
+@============================================================
+@
+@============================================================
 main_loop:
     ldr r2, =PHI2_MASK              @ 2     wait for PHI2 low
     ldr r3, =OUTPUT_PINS            @ 2     load REF and DATA_OE mask into r2
-wait_phi2_low_loop:
+main_phi2_low_loop:
     ldr r0, [r6, #SIO_GPIO_IN]      @ 2
     tst r0, r2                      @ 1
-    bne wait_phi2_low_loop          @ 2     taken / 1 final not taken
+    bne main_phi2_low_loop          @ 2     taken / 1 final not taken
 
     str r3, [r6, #SIO_GPIO_OUT_SET] @ 2     set REF and DATA_OE high
     str r3, [r6, #SIO_GPIO_OE]      @ 2     make REF and DATA_OE output; PHI2 stays input
@@ -114,49 +107,41 @@ wait_phi2_low_loop:
     ldr r1, [r7, #FREEZER_STATE]    @ 2     r1 = status of freezer
     ldr r2, =jump_table             @ 2     r2 = jump_table
     ldr r2, [r1, r2]                @ 2     r2 = address of function to be called
+                                    @ 15-19 cyc = 60~80ns
 
-    @ wait until ADR pins valid (max. 140ns)
-    @ GPIO sample at 40 cycles, saved at 41; dispatch at 43 cycles after PHI2 low.
+    @ wait until ADR pins valid (120-140ns)
     movs r3, #5                     @ 1
-wait_92ns:
+main_wait_adr:
     subs r3, #1                     @ 1
-    bne wait_92ns                   @ 2     23 cycles total; 92 ns
+    bne main_wait_adr               @ 2
+                                    @ 5*3*4=60ns, 120-140ns
 
     ldr r0, [r6, #SIO_GPIO_IN]      @ 2     refresh GPIO sample after delay
 
     lsrs r3, r0, #8                 @ 1
-    movs r4, #0xff                  @ 1
-    ands r3, r4                     @ 1
-    ldrb r3, [r5, r3]               @ 2     reverse bits
-    lsls r3, r3, #8                 @ 1     shift left 8
-    ldr r4, =0xffff00ff             @ 2
-    ands r0, r4                     @ 1
-    orrs r0, r3                     @ 1
+    uxtb r3, r3                     @ 1
+    ldrb r4, [r5, r3]               @ 2     reverse bits
+    eors r4, r3                     @ 1
+    lsls r4, r4, #8                 @ 1
+    eors r0, r4                     @ 1
        
     movs r3, r0                     @ 1     save GPIO sample for state handlers
     bx r2                           @ 2     dispatch after PHI2 falls and address is valid
+                                    @ +10cyc/40ns, 160-180ns 
 
-@--------------------------------------------------
-@ r0: state of GPIOs
-@ r1: freezer state
-@ r2: address of this routine
-@ r6: SIO_BASE
-@ r7: variables
-@--------------------------------------------------
-
-@43-48 cycles from PHI2 low to this point
-@
+@============================================================
 @ - first check if control access at $D7xx
 @ - write-through ATARI chip accesses
 @ - check if freezer butten is pressed and read of CPU_VEC
-@r
+@============================================================
+@ 160-180ns 
 do_disabled:
 
     ldr r2, =ADR_CHIPS_MASK_FF00    @ 2     read/write acces to $D7xx
     ands r3, r2                     @ 1
     ldr r2, =ADR_FREEZER_CONTROL    @ 2     check if d7xx
     cmp r3, r2                      @ 1
-    beq do_disabled_control         @ 2
+    beq do_disabled_control         @ 2     192-212ns
 
     movs r3, r0
     ldr r2, =ADR_CHIPS_MASK_WRITE   @ 2     mask out $d800 and read/write
@@ -164,8 +149,9 @@ do_disabled:
     ldr r2, =ADR_CHIPS              @ 2     WR = low!
     cmp r3, r2                      @ 1
     bne do_disabled_vector_check    @ 2     taken / 1 not taken; no D000 write
-@    bne wait_phi2_high
-
+                                    @       16cyc/64ns, 224-244ns
+@--------------------------------------------------
+@ write through chip access
 @--------------------------------------------------
 @ now check if 4 or 5 bits are needed
 @ D000 GTIA     = 5 bits            1101 0000 000- ----
@@ -179,38 +165,18 @@ do_disabled:
 @--------------------------------------------------
 
     lsrs r3, r0, #7                 @ 1     get Adr Hi
-    movs r2, #0x1e                  @ 1
+    movs r2, #0x1e                  @ 1     mask out bits
     ands r3, r2                     @ 1
-    ldr r2, =chip_adr_mask_table    @ 2
+    ldr r2, =chip_adr_mask_table    @ 2     load bit mask
     ldrh r2, [r3, r2]               @ 2
     ands r0, r2                     @ 1     mask bits 
+                                    @       256-276ns
 
-@    lsrs r3, r0, #8                 @ 1
-@    movs r2, #0xd7                  @ 1
-@    cmp r3, r2                      @ 1
-@    bne wait_phi2_high              @ 2
-
-@--------------------------------------------------
-@ 59 source cycles from completed PHI2-low sample to this point (D000 path)
-@ Data bus is expected valid about 343ns after PHI2 low; round up to 344ns = 86 cycles
-@ 59 + 24 + 1 + 2 = 86 cycles to the GPIO data sample
-@--------------------------------------------------
-
-@
-@   24-cycle delay loop + 1-cycle NOP + 2-cycle GPIO read = 27 cycles to sample
-@
     movs r3, #8                     @ 1     loop total = 24 cycles including setup
 wait_24_cyc:
     subs r3, #1                     @ 1
     bne wait_24_cyc                 @ 2     taken / 1 final not taken
-
-
-@ Read data after at least 344ns from PHI2 low; data is expected valid by ~=343ns
-
-@    ldrb r2, [r7, #FREEZER_DATA]
-@    adds r2, #1
-@    strb r2, [r7, #FREEZER_DATA]
-@    b state_done
+                                    @       3*8*4=96ns, 352-372ns
 
     ldr r4, =DATA_OE_MASK           @ 2     load mask for data_oe
     str r4, [r6, #SIO_GPIO_OUT_CLR] @ 2     set oe low
@@ -226,11 +192,15 @@ wait_24_cyc:
     ldr r3, [r7, #FREEZER_RAM]      @ 2     get pointer to freezer RAM
     strb r2, [r3, r0]               @ 2     store sampled GPIO data into freezer RAM
 
-    str r2, [r7, #FREEZER_DATA]    
-    str r0, [r7, #FREEZER_ADDR]
+    str r2, [r7, #FREEZER_DATA]     @ 2     store sampled GPIO data into freezer data register  
+    str r0, [r7, #FREEZER_ADDR]     @ 2
 
     b state_done                    @ 2
+                                    @       26*4=104ns, 456-476ns
 
+@--------------------------------------------------
+@ 224-244ns
+@--------------------------------------------------
 do_disabled_vector_check:
     movs r3, r0                     @ 1     restore sampled GPIOs for vector check
     ldr r2, =CPU_VEC_READ           @ 2
@@ -240,33 +210,37 @@ do_disabled_vector_check:
     bne wait_phi2_high              @ 2     taken / 1 not taken; no vector read
 
     movs r1, #FRZ_STATE_INTERM      @ 1
-    str r0, [r7, #FREEZER_ADDR]
-    str r1, [r7, #FREEZER_CHANGED]
-
+    str r0, [r7, #FREEZER_ADDR]     @ 2
+    str r1, [r7, #FREEZER_CHANGED]  @ 2
+    str r1, [r7, #FREEZER_STATE]    @ 2
+                                    @ 16*4 = 64ns 288-308ns
     b wait_phi2_high
 
+@--------------------------------------------------
+@ 192-212ns
+@--------------------------------------------------
 do_disabled_control:
-    movs r3, r0
-    ldr r2, =ADR_FREEZER_MASK_3F
-    ands r3, r2
-    ldr r2, =ADR_FREEZER_ROM_BANK
-    cmp r3, r2
-    bne wait_phi2_high
+    movs r3, r0                     @ 1
+    ldr r2, =ADR_FREEZER_MASK_3F    @ 2
+    ands r3, r2                     @ 1
+    ldr r2, =ADR_FREEZER_ROM_BANK   @ 2
+    cmp r3, r2                      @ 1
+    bne wait_phi2_high              @ 2 taken / 1 not taken
 
-    str r0, [r7, #FREEZER_ADDR]
+    str r0, [r7, #FREEZER_ADDR]     @ 2
 
-    movs r2, 0x03
-    ands r0, r2
-    lsls r0, r0, #13
-    ldr r2, [r7, #FREEZER_ROM]
-    adds r0, r2
-    str r0, [r7, #FREEZER_ROM_BANK]
-    str r0, [r7, #FREEZER_CHANGED]
+    movs r2, 0x03                   @ 1
+    ands r0, r2                     @ 1
+    lsls r0, r0, #13    
+    ldr r2, [r7, #FREEZER_ROM]      @ 2     get pointer to freezer ROM (always first bank)
+    adds r0, r2                     @ 1
+    str r0, [r7, #FREEZER_ROM_BANK] @ 2
+    str r0, [r7, #FREEZER_CHANGED]  @ 2
+                                    @ 20*4 = 80ns, 272-292ns
 
-@ Wait only after this vector check, then commit its state.
-@ 250MHz: 1 cycle = 4ns; PAL PHI2 half-cycle ~=283ns = 71 cycles.
-@ While low: LDR 2 + TST 1 + BEQ taken 2 = 5 cycles (20ns per poll).
-@ Final high poll: LDR 2 + TST 1 + BEQ not taken 1 = 4 cycles (16ns).
+@--------------------------------------------------
+@
+@--------------------------------------------------
 wait_phi2_high:
     ldr r2, =PHI2_MASK              @ 2
 wait_phi2_high_loop:
@@ -276,9 +250,10 @@ wait_phi2_high_loop:
 
     b state_done                    @ 2
 
-@--------------------------------------------------
+@============================================================
 @ if there is a second read from CPU_VEC, enable freezer
-@--------------------------------------------------
+@============================================================
+@ 160-180ns
 do_intermediate:
     movs r1, #FRZ_STATE_DISABLED    @ 1     diable per default
     ldr r2, =CPU_VEC_READ           @ 2
@@ -290,12 +265,13 @@ do_intermediate:
     ldr r2, =REF_MASK               @ 2
     str r2, [r6, #SIO_GPIO_OUT_CLR] @ 2     drive REF low
     movs r1, #FRZ_STATE_ENABLED     @ 1     enable freezer
-
+                                    @ 14*4 = 56ns, 216-236ns
 
     movs r2, #5                     @ 1
 wait_84ns:
     subs r2, #1                     @ 1
     bne wait_84ns                   @ 2     taken / 1 final not taken
+                                    @ 5*3*4 = 60ns, 276-296ns
 
     ldr r2, =MASK_8K                @ 2     load 8K mask into r2
     ands r0, r2                     @ 1     mask with 8K mask
@@ -305,21 +281,22 @@ wait_84ns:
     lsls r0, r0, #16                @ 1     shift data to right position for output
     str r0, [r6, #SIO_GPIO_OUT]     @ 2     output value
 
-@ 364-384ns from PHI2 falling edge to this instruction (91 cycles + poll phase).
     ldr r2, =DATA_MASK              @ 2     load DATA mask into r2
     str r2, [r6, #SIO_GPIO_OE_SET]  @ 2     set DATA bus to output
+                                    @ 14*4 = 56ns, 332-352ns
 
-    str r0, [r7, #FREEZER_ADDR]
-    str r1, [r7, #FREEZER_CHANGED]
+    str r0, [r7, #FREEZER_ADDR]     @ 2
+    str r1, [r7, #FREEZER_CHANGED]  @ 2
 
     b state_done                    @ 2
+                                    @ 6*4 = 24ns, 356-376ns
 
-@--------------------------------------------------
+@============================================================
 @ freezer enabled respond to
-@ RAM : $0000-$1FFF
-@ ROM : $2000-$3FFF
-@ 43-48 cycles from PHI2 low to this point
-@--------------------------------------------------
+@ RAM : $0000-$1FFF     (8k)
+@ ROM : $2000-$3FFF     (8k)
+@============================================================
+@ 160-180ns
 do_enabled:
 
     ldr r2, =MASK_E000              @ 2     
@@ -382,7 +359,6 @@ rev_table:
     .byte 0x07, 0x87, 0x47, 0xC7, 0x27, 0xA7, 0x67, 0xE7, 0x17, 0x97, 0x57, 0xD7, 0x37, 0xB7, 0x77, 0xF7
     .byte 0x0F, 0x8F, 0x4F, 0xCF, 0x2F, 0xAF, 0x6F, 0xEF, 0x1F, 0x9F, 0x5F, 0xDF, 0x3F, 0xBF, 0x7F, 0xFF
 
-
 chip_adr_mask_table:
     .hword 0x071f                   @ D000 GTIA     = 5 bits
     .hword 0x07ff                   @ D100 PBI      = 8 bits 
@@ -391,4 +367,4 @@ chip_adr_mask_table:
     .hword 0x070f                   @ D400 ANTIC    = 4 bits
     .hword 0x07ff                   @ D500 Cart     = 8 bits
     .hword 0x07ff                   @ D600 unused   = 8 bits
-    .hword 0x070f                   @ D700 Freezer  = 8 bits
+    .hword 0x07ff                   @ D700 Freezer  = 8 bits (unused)
