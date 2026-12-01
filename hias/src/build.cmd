@@ -8,6 +8,8 @@ atasm -r -f0 -obank1.rom BANK1.M65
 atasm -r -f0 -obank2.rom BANK2.M65
 atasm -r -f0 -obank3.rom BANK3.M65
 copy /b bank3.rom+bank1.rom+bank2.rom freezer.rom
+copy /b bank1.rom+bank2.rom+bank3.rom+bank3.rom pico_freezer.rom
+
 
 rem cd ..
 rem atasm -r -osetbnk8.rom setbank.src

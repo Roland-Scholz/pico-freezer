@@ -4,8 +4,9 @@
 #include "hardware/clocks.h"
 #include "hardware/vreg.h"
 
-static uint8_t freezer_rom_data[3 * 8 * 1024];
-static uint8_t freezer_ram_data[32 * 1024];
+#include "freezer_rom.h"
+
+static uint8_t freezer_ram_data[8 * 1024];
 
 #define ST_DISABLED 0
 #define ST_INTERMEDIATE 1
@@ -14,13 +15,16 @@ static uint8_t freezer_ram_data[32 * 1024];
 
 typedef struct
 {
-    uint32_t state;
     uint8_t *freezer_rom;
     uint8_t *freezer_ram;
-    uint8_t rom_bank;
+    uint32_t state;
+    uint32_t rom_bank;
+    uint32_t data;
+    uint32_t addr;
+    uint32_t changed;
 } vars_t;
 
-vars_t freezer_vars;
+volatile vars_t freezer_vars;
 
 extern void freezer_function();
 
@@ -36,43 +40,75 @@ void init_all_gpios_as_input()
     gpio_set_dir_all_bits(0x00000000);
 }
 
+void dump_ram()
+{
+    uint32_t i, j, k, offset;
+
+    offset = 0;
+    for (k = 0; k < 5; k++)
+    {
+        for (i = 0; i < 2; i++)
+        {
+            printf("%04X:", offset + i * 16);
+            for (j = 0; j < 16; j++)
+            {
+                printf("%02X ", freezer_ram_data[offset + i * 16 + j]);
+            }
+            printf("\n");
+        }
+        offset += 256;
+        printf("\n");
+    }
+}
+
 int main()
 {
-    uint8_t c;
+    uint32_t a, c, s, r;
+
     uint32_t freq;
 
     vreg_set_voltage(VREG_VOLTAGE_1_20);
-    sleep_ms(10);
+    // sleep_ms(10);
 
-    if (!set_sys_clock_khz(250000, true))
-    {
-        while (1)
-        {
-            tight_loop_contents();
-        }
-    };
+    set_sys_clock_khz(250000, true);
 
-    stdio_init_all();
     init_all_gpios_as_input();
-
     freezer_vars.state = ST_DISABLED;
     freezer_vars.freezer_rom = freezer_rom_data;
     freezer_vars.freezer_ram = freezer_ram_data;
-    freezer_vars.rom_bank = 0;
+    freezer_vars.rom_bank = (uint32_t)freezer_rom_data;
+    freezer_vars.data = 0;
+    freezer_vars.addr = 0;
+    freezer_vars.changed = 0;
 
     multicore_launch_core1(freezer_function);
 
+    stdio_init_all();
     sleep_ms(1000);
 
     freq = clock_get_hz(clk_sys);
 
-    printf("PICO - Freezer \n");
+    printf("\033[2J \033[HPICO - Freezer \n");
     printf("SYSCLK: %d\n", freq);
-    printf(">");
+
+    c = freezer_vars.data;
+    s = freezer_vars.state;
+    a = freezer_vars.addr;
+    r = freezer_vars.rom_bank;
 
     while (true)
     {
-        c = getchar();
-        printf("%c", c);
+        if (freezer_vars.changed != 0)
+        {
+            freezer_vars.changed = 0;
+
+            c = freezer_vars.data;
+            s = freezer_vars.state;
+            a = freezer_vars.addr;
+            r = freezer_vars.rom_bank;
+
+            // dump_ram();
+            printf("$%08X:%02X, state:%02X, rom_bank: %08X\n", a, c, s, r);
+        }
     }
 }
