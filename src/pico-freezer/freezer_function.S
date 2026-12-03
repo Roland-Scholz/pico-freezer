@@ -30,11 +30,9 @@
 .equ CPU_VEC, 0x0000fff8
 .equ CPU_VEC_READ, CPU_VEC | RW_MASK | FREEZE_MASK
 .equ CPU_VEC_READ_CMP, CPU_VEC | RW_MASK
-.equ ADR_CHIPS_MASK, 0x0000f800
 .equ ADR_CHIPS_MASK_FF00, 0x0000ff00
-.equ ADR_CHIPS_MASK_WRITE, ADR_CHIPS_MASK | RW_MASK
+.equ ADR_CHIPS_MASK_WRITE, ADR_CHIPS_MASK_FF00 | RW_MASK
 .equ ADR_CHIPS, 0x0000d000
-.equ ADR_CHIPS_D700, 0x0000d700
 
 @------------------------------------------------------------------------------------------------------------------
 @ phi2 = 283/566ns
@@ -96,6 +94,17 @@ freezer_function:
 main_loop:
     ldr r2, =PHI2_MASK              @ 2     wait for PHI2 low
     ldr r3, =OUTPUT_PINS            @ 2     load REF and DATA_OE mask into r2
+@    ldr r4, =RST_MASK               @ 2
+
+@    ldr r0, [r6, #SIO_GPIO_IN]      @ 2
+@    tst r0, r4                      @ 1
+@    bne main_phi2_low_loop          @ 1/2
+
+@    movs r1, #FRZ_STATE_DISABLED    @ 1
+@    ldr r1, [r7, #FREEZER_STATE]    @ 2 
+@    ldr r0, [r7, #FREEZER_ROM]      @ 2
+@    str r0, [r7, #FREEZER_ROM_BANK] @ 2    
+
 main_phi2_low_loop:
     ldr r0, [r6, #SIO_GPIO_IN]      @ 2
     tst r0, r2                      @ 1
@@ -107,7 +116,7 @@ main_phi2_low_loop:
     ldr r1, [r7, #FREEZER_STATE]    @ 2     r1 = status of freezer
     ldr r2, =jump_table             @ 2     r2 = jump_table
     ldr r2, [r1, r2]                @ 2     r2 = address of function to be called
-                                    @ 15-19 cyc = 60~80ns
+                                    @ 15-20 cyc = 60~80ns
 
     @ wait until ADR pins valid (120-140ns)
     movs r3, #5                     @ 1
@@ -116,32 +125,32 @@ main_wait_adr:
     bne main_wait_adr               @ 2
                                     @ 5*3*4=60ns, 120-140ns
 
-    ldr r0, [r6, #SIO_GPIO_IN]      @ 2     refresh GPIO sample after delay
+    ldr r0, [r6, #SIO_GPIO_IN]      @ 2    refresh GPIO sample after delay
 
-    lsrs r3, r0, #8                 @ 1
+    lsrs r3, r0, #8                 @ 1    reverse bits
     uxtb r3, r3                     @ 1
-    ldrb r4, [r5, r3]               @ 2     reverse bits
+    ldrb r4, [r5, r3]               @ 2 
     eors r4, r3                     @ 1
     lsls r4, r4, #8                 @ 1
     eors r0, r4                     @ 1
        
     movs r3, r0                     @ 1     save GPIO sample for state handlers
     bx r2                           @ 2     dispatch after PHI2 falls and address is valid
-                                    @ +10cyc/40ns, 160-180ns 
+                                    @ +12cyc/48ns, 168-188ns 
 
 @============================================================
 @ - first check if control access at $D7xx
 @ - write-through ATARI chip accesses
 @ - check if freezer butten is pressed and read of CPU_VEC
 @============================================================
-@ 160-180ns 
+@ 168-188ns 
 do_disabled:
 
     ldr r2, =ADR_CHIPS_MASK_FF00    @ 2     read/write acces to $D7xx
     ands r3, r2                     @ 1
     ldr r2, =ADR_FREEZER_CONTROL    @ 2     check if d7xx
     cmp r3, r2                      @ 1
-    beq do_disabled_control         @ 2     192-212ns
+    beq do_disabled_control         @ 2     8cyc/32ns, 200-220s
 
     movs r3, r0
     ldr r2, =ADR_CHIPS_MASK_WRITE   @ 2     mask out $d800 and read/write
@@ -149,7 +158,7 @@ do_disabled:
     ldr r2, =ADR_CHIPS              @ 2     WR = low!
     cmp r3, r2                      @ 1
     bne do_disabled_vector_check    @ 2     taken / 1 not taken; no D000 write
-                                    @       16cyc/64ns, 224-244ns
+                                    @       15cyc/60ns, 228-248ns
 @--------------------------------------------------
 @ write through chip access
 @--------------------------------------------------
@@ -170,7 +179,7 @@ do_disabled:
     ldr r2, =chip_adr_mask_table    @ 2     load bit mask
     ldrh r2, [r3, r2]               @ 2
     ands r0, r2                     @ 1     mask bits 
-                                    @       256-276ns
+                                    @       22cyc/88ns 256-276ns
 
     movs r3, #8                     @ 1     loop total = 24 cycles including setup
 wait_24_cyc:
@@ -255,7 +264,7 @@ wait_phi2_high_loop:
 @============================================================
 @ 160-180ns
 do_intermediate:
-    movs r1, #FRZ_STATE_DISABLED    @ 1     diable per default
+    movs r1, #FRZ_STATE_DISABLED    @ 1     disable per default
     ldr r2, =CPU_VEC_READ           @ 2
     ands r3, r2                     @ 1
     ldr r2, =CPU_VEC_READ_CMP       @ 2
@@ -278,6 +287,7 @@ wait_84ns:
 
     ldr r2, [r7, #FREEZER_ROM]      @ 2     get pointer to freezer ROM (always first bank)
     ldrb r0, [r0, r2]               @ 2     load freezer RAM entry indexed by masked GPIOs
+    strb r0, [r7, #FREEZER_DATA]
     lsls r0, r0, #16                @ 1     shift data to right position for output
     str r0, [r6, #SIO_GPIO_OUT]     @ 2     output value
 
@@ -295,6 +305,7 @@ wait_84ns:
 @ freezer enabled respond to
 @ RAM : $0000-$1FFF     (8k)
 @ ROM : $2000-$3FFF     (8k)
+@ CTRL: $D70x           (read disable/ write temp-disable)
 @============================================================
 @ 160-180ns
 do_enabled:
@@ -302,22 +313,128 @@ do_enabled:
     ldr r2, =MASK_E000              @ 2     
     ands r3, r2                     @ 1
     beq do_enabled_ram              @ 2     taken / 1 not taken
+@    beq wait_phi2_high
 
     ldr r2, =MASK_2000              @ 2
     cmp r3, r2                      @ 1
+    beq do_enabled_rom              @ 1/2
+
+    movs r3, r0                     @ 1 get adr again
+    ldr r2, =ADR_CHIPS_MASK_FF00    @ 2
+    ands r3, r2                     @ 1
+    ldr r2, =ADR_FREEZER_CONTROL    @ 2 check if $d7xx
+    cmp r3, r2                      @ 1
     bne wait_phi2_high              @ 1/2
 
+    movs r2, #16                    @ 1
+    tst r0, r2                      @ 2
+    bne wait_phi2_high              @ 1/2 a4 = high
+
+    ldr r2, =RW_MASK                @ 2
+    tst r0, r2                      @ 1
+    beq wait_phi2_high              @ 1/2 write access
+                                    @ 25cyc*4=100ns, 260-280ns
+
+    movs r1, #FRZ_STATE_DISABLED    @ 1
+
+    b wait_phi2_high
+
+@--------------------------------------------------
+@ 200-220ns
+@--------------------------------------------------
 do_enabled_rom:
     ldr r2, =RW_MASK                @ 2     check if RW high
     tst r0, r2                      @ 1
     beq wait_phi2_high              @ 1/2   exit if low
 
+    ldr r2, =REF_MASK               @ 2     drive REF low
+    str r2, [r6, #SIO_GPIO_OUT_CLR] @ 2
+
     ldr r2, =MASK_8K                @ 2
     ands r0, r2                     @ 1
     ldr r2, [r7, #FREEZER_ROM_BANK] @ 2
     ldrb r2, [r0, r2]               @ 2
+    lsls r2, r2, #16                @ 1     shift data to right position for output
 
+                                    @ 16cyc/64ns, 256-276ns
+    movs r3, #4
+do_enabled_rom_wait:
+    subs r3, #1
+    bne do_enabled_rom_wait         @ 4*3*4=36ns, 292-312
+
+    str r2, [r6, #SIO_GPIO_OUT]     @ 2     output value
+    str r2, [r7, #FREEZER_ADDR]     @ 2
+
+    ldr r2, =DATA_MASK              @ 2     load DATA mask into r2
+    str r2, [r6, #SIO_GPIO_OE_SET]  @ 2     set DATA bus to output
+
+    str r1, [r7, #FREEZER_CHANGED]  @ 2
+
+    b state_done
+
+@--------------------------------------------------
+@ 180-200ns
+@--------------------------------------------------
 do_enabled_ram:
+@    movs r2, #3
+@do_enabled_ram_wait:
+@    subs r2, #1
+@    bne do_enabled_ram_wait
+    b wait_phi2_high
+    
+    ldr r2, =REF_MASK               @ 2     drive REF low
+    str r2, [r6, #SIO_GPIO_OUT_CLR] @ 2
+
+    ldr r2, =RW_MASK                @ 2     check if RW high
+    tst r0, r2                      @ 1
+@    beq do_enabled_ram_write        @ 1/2   exit if low
+    beq wait_phi2_high
+@--------------------------------------------------
+@
+@--------------------------------------------------
+do_enabled_ram_read:
+    ldr r2, [r7, #FREEZER_RAM]      @ 2     load frezzer ram adr
+    ldrb r2, [r3, r2]               @ 2     get byte from ram
+    lsls r2, r2, #16                @ 1     shift data to right position for output
+    str r2, [r6, #SIO_GPIO_OUT]     @ 2     output value
+
+                                    @ 20cyc/80ns, 260-280ns
+    movs r3, #3
+do_enabled_ram_read_wait:
+    subs r3, #1
+    bne do_enabled_ram_read_wait
+                                    @ 3*3*4 = 36ns, 296-316ns
+
+    ldr r2, =DATA_MASK              @ 2     load DATA mask into r2
+    str r2, [r6, #SIO_GPIO_OE_SET]  @ 2     set DATA bus to output
+
+    b state_done
+
+@--------------------------------------------------
+@
+@--------------------------------------------------
+do_enabled_ram_write:
+
+    movs r0, r3
+                                    @ 10    36ns, 220-240ns
+    movs r3, #13
+do_enabled_ram_write_wait:
+    subs r3, #1
+    bne do_enabled_ram_write_wait   @ 13*3*4 = 156ns, 376-396ns
+
+    ldr r4, =DATA_OE_MASK           @ 2     load mask for data_oe
+    str r4, [r6, #SIO_GPIO_OUT_CLR] @ 2     set oe low
+    ldr r3, =0x000000ff             @ 2     keep only lower 8 bits
+    ldr r3, =0x000000ff             @ 2     wait 
+    ldr r3, =0x000000ff             @ 2     wait
+    ldr r2, [r6, #SIO_GPIO_IN]      @ 2     r2 = live state of all 30 pins
+    str r4, [r6, #SIO_GPIO_OUT_SET] @ 2     set oe high again
+
+    lsrs r2, r2, #16                @ 1     shift data to the right
+    ands r2, r3                     @ 1     keep only 8 bits
+
+    ldr r3, [r7, #FREEZER_RAM]      @ 2     get pointer to freezer RAM
+    strb r2, [r3, r0]               @ 2     store sampled GPIO data into freezer RAM
 
     b state_done                    @ 2
 
@@ -325,7 +442,7 @@ do_enabled_ram:
 @
 @--------------------------------------------------
 do_temp_disabled:
-    b state_done                    @ 2
+    b wait_phi2_high                 @ 2
 
 state_done:
     str r1, [r7, #FREEZER_STATE]    @ 2     commit state before the next dispatch

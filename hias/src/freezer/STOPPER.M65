@@ -82,7 +82,13 @@
 ;CUSTOM CHIPS AND SHOW MENU.
 ;-------------------------------
 
-STOP  CLD	; just to be sure...
+STOP  
+	lda vcount
+	sta wsync
+	sta COLBK
+	jmp STOP
+	
+      CLD	; just to be sure...
       STA REGA
       LDA VCOUNT
       STA VCNT
@@ -106,6 +112,7 @@ STOP  CLD	; just to be sure...
       STX REGS
       LDX #$FF
       TXS 
+
 
 ; new for freezer 2011: signal end of startup process
       STA STUCPL
@@ -226,6 +233,7 @@ OLDLOGIC STA VECTA4	; set A4 normal
       LDA PORTB
       STA SPORTB
 
+
 ;SAVE ANTIC, POKEY, GTIA REGS
 
       LDX #15
@@ -275,6 +283,7 @@ RES2  LDA COLTAB,X
       STA COLPF0,X
       DEX 
       BPL RES2
+      
 
 ;INIT HIGHSPEED SIO TAB
       LDA #0

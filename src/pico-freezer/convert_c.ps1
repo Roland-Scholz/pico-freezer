@@ -37,10 +37,7 @@ $len = $bytes.Length
 # StringBuilder für hohe Performance auch bei größeren Dateien
 $sb = [System.Text.StringBuilder]::new($len * 6 + 256)
 
-[void]$sb.AppendLine("// Automatisch generiert aus: $($item.Name)")
-[void]$sb.AppendLine("#include <stddef.h>")
-[void]$sb.AppendLine("")
-[void]$sb.AppendLine("const unsigned char ${ArrayName}[] = {")
+[void]$sb.AppendLine("static uint8_t ${ArrayName}[] = {")
 
 # Bytes in 16er-Blöcken formatieren
 for ($i = 0; $i -lt $len; $i += 16) {
@@ -58,7 +55,7 @@ for ($i = 0; $i -lt $len; $i += 16) {
 
 [void]$sb.AppendLine("};")
 [void]$sb.AppendLine("")
-[void]$sb.AppendLine("const size_t ${ArrayName}_len = $len;")
+[void]$sb.AppendLine("static uint32_t ${ArrayName}_len = $len;")
 
 # Datei als ASCII/UTF8 ohne BOM speichern
 [System.IO.File]::WriteAllText($OutputFile, $sb.ToString(), [System.Text.Encoding]::ASCII)
