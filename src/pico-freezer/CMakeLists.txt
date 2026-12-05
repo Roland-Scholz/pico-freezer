@@ -71,6 +71,7 @@ target_link_libraries(pico-freezer
 target_compile_definitions(pico-freezer PRIVATE
     PICO_PLL_VCO_MIN_FREQ_KHZ=400000
     PICO_PLL_VCO_MAX_FREQ_KHZ=1600000
+    PICO_CORE1_STACK_SIZE=0x100
 )
 
 #target_compile_definitions(pico-freezer PRIVATE
