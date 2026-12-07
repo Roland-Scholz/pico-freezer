@@ -1,0 +1,7 @@
+vhdl work "FreezerDef.vhd"
+vhdl work "Ramdisk.vhd"
+vhdl work "PIA.vhd"
+vhdl work "OldOs.vhd"
+vhdl work "FreezerLogic.vhd"
+vhdl work "CartEmu.vhd"
+vhdl work "TurboFreezer.vhd"

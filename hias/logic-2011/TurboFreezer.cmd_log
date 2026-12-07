@@ -1,0 +1,7 @@
+xst -intstyle ise -ifn "/home/hias/private/xl/turbo-freezer/xilinx/svn/TurboFreezer.xst" -ofn "/home/hias/private/xl/turbo-freezer/xilinx/svn/TurboFreezer.syr" 
+ngdbuild -intstyle ise -dd _ngo -uc TurboFreezer.ucf -p xc95144xl-TQ100-10 TurboFreezer.ngc TurboFreezer.ngd  
+cpldfit -intstyle ise -p xc95144xl-10-TQ100 -ofmt vhdl -optimize density -keepio -htmlrpt -loc on -slew slow -init low -inputs 18 -pterms 90 -unused ground -power low -terminate keeper TurboFreezer.ngd 
+XSLTProcess TurboFreezer_build.xml 
+tsim -intstyle ise TurboFreezer TurboFreezer.nga 
+taengine -intstyle ise -f TurboFreezer -w --format html1 -l TurboFreezer_html/tim/timing_report.htm 
+hprep6 -s IEEE1149 -n TurboFreezer -i TurboFreezer 

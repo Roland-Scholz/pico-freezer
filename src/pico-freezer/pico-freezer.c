@@ -27,6 +27,8 @@ typedef struct
     uint32_t addr;
     uint32_t changed;
     uint32_t *trace;
+    uint32_t vector_a2;
+    uint32_t status_as_ram;
 } vars_t;
 
 volatile vars_t freezer_vars;
@@ -86,6 +88,8 @@ int main()
     freezer_vars.addr = 0;
     freezer_vars.changed = 0;
     freezer_vars.trace = trace_table;
+    freezer_vars.vector_a2 = 0;
+    freezer_vars.status_as_ram = 0;
 
     for (a = 0; a < RAM_LEN; a++)
     {

@@ -1,0 +1,14 @@
+EN cartemu NULL /home/hias/private/xl/turbo-freezer/xilinx/svn/CartEmu.vhd sub00/vhpl04 1353246215
+AR cartemu rtl /home/hias/private/xl/turbo-freezer/xilinx/svn/CartEmu.vhd sub00/vhpl05 1353246216
+AR oldos rtl /home/hias/private/xl/turbo-freezer/xilinx/svn/OldOs.vhd sub00/vhpl07 1353246218
+AR freezerlogic rtl /home/hias/private/xl/turbo-freezer/xilinx/svn/FreezerLogic.vhd sub00/vhpl03 1353246214
+AR turbofreezer rtl /home/hias/private/xl/turbo-freezer/xilinx/svn/TurboFreezer.vhd sub00/vhpl13 1353246224
+PH freezerdef NULL /home/hias/private/xl/turbo-freezer/xilinx/svn/FreezerDef.vhd sub00/vhpl00 1353246211
+PB freezerdef freezerdef /home/hias/private/xl/turbo-freezer/xilinx/svn/FreezerDef.vhd sub00/vhpl01 1353246212
+EN pia NULL /home/hias/private/xl/turbo-freezer/xilinx/svn/PIA.vhd sub00/vhpl08 1353246219
+EN ramdisk NULL /home/hias/private/xl/turbo-freezer/xilinx/svn/Ramdisk.vhd sub00/vhpl10 1353246221
+EN freezerlogic NULL /home/hias/private/xl/turbo-freezer/xilinx/svn/FreezerLogic.vhd sub00/vhpl02 1353246213
+EN oldos NULL /home/hias/private/xl/turbo-freezer/xilinx/svn/OldOs.vhd sub00/vhpl06 1353246217
+AR ramdisk rtl /home/hias/private/xl/turbo-freezer/xilinx/svn/Ramdisk.vhd sub00/vhpl11 1353246222
+EN turbofreezer NULL /home/hias/private/xl/turbo-freezer/xilinx/svn/TurboFreezer.vhd sub00/vhpl12 1353246223
+AR pia rtl /home/hias/private/xl/turbo-freezer/xilinx/svn/PIA.vhd sub00/vhpl09 1353246220

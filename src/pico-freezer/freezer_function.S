@@ -71,11 +71,14 @@
 .equ FREEZER_ADDR, 0x14
 .equ FREEZER_CHANGED, 0x18
 .equ FREEZER_TRACE, 0x1c
+.equ FREEZER_VECTOR_A2, 0x20
+.equ FREEZER_STATUS_AS_RAM, 0x24
 
-.equ FRZ_STATE_DISABLED, 0x00000000
-.equ FRZ_STATE_INTERM, 0x00000004
-.equ FRZ_STATE_ENABLED, 0x00000008
-.equ FRZ_STATE_TEMP_DISABLED, 0x0000000C
+.equ FRZ_STATE_DISABLED,        0x00000000
+.equ FRZ_STATE_INTERM,          0x00000004
+.equ FRZ_STATE_ENABLED,         0x00000008
+.equ FRZ_STATE_TEMP_DISABLED,   0x0000000C
+.equ FRZ_STATE_STARTUP,         0x00000010
 
 @============================================================
 @
@@ -119,8 +122,6 @@ main_phi2_low_loop:
     bne no_reset
 
     movs r1, #FRZ_STATE_DISABLED    @ 1
-    ldr r2, [r7, #FREEZER_ROM]      @ 2
-    str r2, [r7, #FREEZER_ROM_BANK] @ 2
 
 no_reset:
 @    ldr r2, =REF_MASK
@@ -152,13 +153,19 @@ main_wait_adr:
                                     @ +12cyc/48ns, 168-188ns 
 
 @============================================================
-@ - first check if control access at $D7xx
 @ - write-through ATARI chip accesses
 @ - check if freezer butten is pressed and read of CPU_VEC
 @============================================================
 @ 168-188ns 
 do_disabled:
 
+@   initialisations
+    ldr r2, [r7, #FREEZER_ROM]      @ 2
+    str r2, [r7, #FREEZER_ROM_BANK] @ 2
+    movs r2, 0
+    str r2, [r7, #FREEZER_STATUS_AS_RAM]
+
+/*
     ldr r2, =ADR_CHIPS_MASK_FF00    @ 2     read/write acces to $D7xx
     ands r3, r2                     @ 1
     ldr r2, =ADR_CONTROL_D700       @ 2     check if d7xx
@@ -166,6 +173,7 @@ do_disabled:
     beq do_disabled_control         @ 2     8cyc/32ns, 200-220s
 
     movs r3, r0
+*/
     ldr r2, =ADR_CHIPS_MASK_WRITE   @ 2     mask out $d800 and read/write
     ands r3, r2                     @ 1
     ldr r2, =ADR_CHIPS_D000              @ 2     WR = low!
@@ -213,11 +221,11 @@ wait_24_cyc:
 
     ldr r3, [r7, #FREEZER_RAM]      @ 2     get pointer to freezer RAM
     strb r2, [r3, r0]               @ 2     store sampled GPIO data into freezer RAM
-
+/*
     str r2, [r7, #FREEZER_DATA]     @ 2     store sampled GPIO data into freezer data register  
     str r0, [r7, #FREEZER_ADDR]     @ 2
-
-    b main_loop                    @ 2
+*/
+    b main_loop                     @ 2
                                     @       26*4=104ns, 456-476ns
 
 @--------------------------------------------------
@@ -231,14 +239,18 @@ do_disabled_vector_check:
     cmp r3, r2                      @ 1
     bne wait_phi2_high              @ 2     taken / 1 not taken; no vector read
 
+    str r0, [r7, #FREEZER_VECTOR_A2]    @ 2 
     movs r1, #FRZ_STATE_INTERM      @ 1
 
-@    str r0, [r7, #FREEZER_ADDR]     @ 2
-@    str r1, [r7, #FREEZER_CHANGED]  @ 2
-@    str r1, [r7, #FREEZER_STATE]    @ 2
-                                    @ 16*4 = 64ns 288-308ns
+/*
+    str r0, [r7, #FREEZER_ADDR]     @ 2
+    str r1, [r7, #FREEZER_CHANGED]  @ 2
+    str r1, [r7, #FREEZER_STATE]    @ 2
+*/                                  @ 16*4 = 64ns 288-308ns
+
     b wait_phi2_high
 
+/*
 @--------------------------------------------------
 @ 192-212ns
 @--------------------------------------------------
@@ -260,6 +272,8 @@ do_disabled_control:
     str r0, [r7, #FREEZER_ROM_BANK] @ 2
 @    str r0, [r7, #FREEZER_CHANGED]  @ 2
                                     @ 20*4 = 80ns, 272-292ns
+*/
+
 
 @--------------------------------------------------
 @
@@ -279,11 +293,11 @@ wait_phi2_high_loop:
 @ 160-180ns
 do_intermediate:
     movs r1, #FRZ_STATE_DISABLED    @ 1     disable per default
-    ldr r2, =CPU_VEC_READ           @ 2
+    ldr r2, =CPU_VEC_READ | 1       @ 2     check if vector access and A0 = high
     ands r3, r2                     @ 1
-    ldr r2, =CPU_VEC_READ_CMP       @ 2
+    ldr r2, =CPU_VEC_READ_CMP | 1   @ 2
     cmp r3, r2                      @ 1
-    bne wait_phi2_high              @ 2     taken / 1 not taken
+    bne wait_phi2_high              @ 1/2   
 
     ldr r2, =REF_MASK               @ 2
     str r2, [r6, #SIO_GPIO_OE_SET]  @ 2     drive REF low
@@ -296,13 +310,17 @@ wait_84ns:
     bne wait_84ns                   @ 2     taken / 1 final not taken
                                     @ 5*3*4 = 60ns, 276-296ns
 
+/*
     ldr r2, =MASK_8K                @ 2     load 8K mask into r2
     ands r0, r2                     @ 1     mask with 8K mask
 
     ldr r2, [r7, #FREEZER_ROM]      @ 2     get pointer to freezer ROM (always first bank)
     ldrb r0, [r0, r2]               @ 2     load freezer RAM entry indexed by masked GPIOs
-    strb r0, [r7, #FREEZER_DATA]
+@    strb r0, [r7, #FREEZER_DATA]
     lsls r0, r0, #16                @ 1     shift data to right position for output
+*/
+
+    ldr r0, =0x00210000             @ 2
     str r0, [r6, #SIO_GPIO_OUT]     @ 2     output value
 
     ldr r2, =DATA_MASK              @ 2     load DATA mask into r2
@@ -323,10 +341,14 @@ wait_84ns:
 @============================================================
 @ 160-180ns
 do_enabled:
-
+    movs    r2, #FRZ_STATE_STARTUP
+    cmp     r1, r2
+    bne     state_enabled
+    
 @--------------------------------------------------
 @ check if RAM access at $0000-$1fff (not banked yet)
 @--------------------------------------------------
+state_enabled:
     ldr r2, =MASK_E000              @ 2     
     ands r3, r2                     @ 1
     beq do_enabled_ram              @ 2     taken / 1 not taken
@@ -576,6 +598,7 @@ jump_table:
     .word do_intermediate + 1       @ Address for Index 1 (+1 enforces Thumb Mode!)
     .word do_enabled + 1            @ Address for Index 2 (+1 enforces Thumb Mode!)
     .word do_temp_disabled + 1      @ Address for Index 3 (+1 enforces Thumb Mode!)
+    .word do_enabled + 1            @ Address for Index 0 (+1 enforces Thumb Mode!)
 
 rev_table:
     .byte 0x00, 0x80, 0x40, 0xC0, 0x20, 0xA0, 0x60, 0xE0, 0x10, 0x90, 0x50, 0xD0, 0x30, 0xB0, 0x70, 0xF0

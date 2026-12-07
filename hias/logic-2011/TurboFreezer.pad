@@ -1,0 +1,129 @@
+Release 8.1i - Fit M.81d
+Copyright(c) 1995-2003 Xilinx Inc. All rights reserved
+
+11-18-2012  2:43PM
+
+NOTE: This file is designed to be imported into a spreadsheet program
+such as Microsoft Excel for viewing, printing and sorting. The pipe '|'
+character is used as the data field separator.
+This file is also designed to support parsing.
+
+Input file:  TurboFreezer.ngd
+output file: TurboFreezer.pad
+Part type:   xc95144xl
+Speed grade: -10
+Package:     tq100
+
+Pinout by Pin Number:
+
+-----|-----|-----|-----|-----|-----|-----|-----|-----|-----|
+Pin Number|Signal Name|Pin Usage|Pin Name|Direction|IO Standard|IO Bank Number|{blank}|Slew Rate|Termination|{blank}|Voltage|Constraint|
+P1|a<4>|I|I/O/GTS3|INPUT|||||||||
+P2|extsel_in|I|I/O/GTS4|INPUT|||||||||
+P3|a<5>|I|I/O/GTS1|INPUT|||||||||
+P4|a<6>|I|I/O/GTS2|INPUT|||||||||
+P5|VCC||VCCINT||||||||||
+P6|a<7>|I|I/O|INPUT|||||||||
+P7|cartemu_enable_n|I|I/O|INPUT|||||||||
+P8|a<8>|I|I/O|INPUT|||||||||
+P9|a<9>|I|I/O|INPUT|||||||||
+P10|a<10>|I|I/O|INPUT|||||||||
+P11|a<11>|I|I/O|INPUT|||||||||
+P12|a<12>|I|I/O|INPUT|||||||||
+P13|a<13>|I|I/O|INPUT|||||||||
+P14|a<14>|I|I/O|INPUT|||||||||
+P15|a<15>|I|I/O|INPUT|||||||||
+P16|d<0>|I/O|I/O|BIDIR|||||||||
+P17|d<1>|I/O|I/O|BIDIR|||||||||
+P18|d<2>|I/O|I/O|BIDIR|||||||||
+P19|flash_we_n|I|I/O|INPUT|||||||||
+P20|d<3>|I/O|I/O|BIDIR|||||||||
+P21|GND||GND||||||||||
+P22|phi2|GCK/I|I/O/GCK1||||||||||
+P23|mpd_in|I|I/O/GCK2|INPUT|||||||||
+P24|ramdisk_enable_n|I|I/O|INPUT|||||||||
+P25|d<4>|I/O|I/O|BIDIR|||||||||
+P26|VCC||VCCIO||||||||||
+P27|phi2short|GCK/I|I/O/GCK3||||||||||
+P28|d<5>|I/O|I/O|BIDIR|||||||||
+P29|d<6>|I/O|I/O|BIDIR|||||||||
+P30|d<7>|I/O|I/O|BIDIR|||||||||
+P31|GND||GND||||||||||
+P32|PGND||I/O||||||||||
+P33|rw|I|I/O|INPUT|||||||||
+P34|dualpokey_n|I|I/O|INPUT|||||||||
+P35|a<2>|I|I/O|INPUT|||||||||
+P36|a<3>|I|I/O|INPUT|||||||||
+P37|PGND||I/O||||||||||
+P38|VCC||VCCIO||||||||||
+P39|PGND||I/O||||||||||
+P40|PGND||I/O||||||||||
+P41|PGND||I/O||||||||||
+P42|a<0>|I|I/O|INPUT|||||||||
+P43|oldos_n|I|I/O|INPUT|||||||||
+P44|GND||GND||||||||||
+P45|TDI||TDI||||||||||
+P46|activate_n_in|I|I/O|INPUT|||||||||
+P47|TMS||TMS||||||||||
+P48|TCK||TCK||||||||||
+P49|irq_in|I|I/O|INPUT|||||||||
+P50|a<1>|I|I/O|INPUT|||||||||
+P51|VCC||VCCIO||||||||||
+P52|PGND||I/O||||||||||
+P53|PGND||I/O||||||||||
+P54|PGND||I/O||||||||||
+P55|PGND||I/O||||||||||
+P56|PGND||I/O||||||||||
+P57|VCC||VCCINT||||||||||
+P58|PGND||I/O||||||||||
+P59|PGND||I/O||||||||||
+P60|PGND||I/O||||||||||
+P61|PGND||I/O||||||||||
+P62|GND||GND||||||||||
+P63|PGND||I/O||||||||||
+P64|PGND||I/O||||||||||
+P65|PGND||I/O||||||||||
+P66|PGND||I/O||||||||||
+P67|PGND||I/O||||||||||
+P68|PGND||I/O||||||||||
+P69|GND||GND||||||||||
+P70|PGND||I/O||||||||||
+P71|nc_adr<1>|I|I/O|INPUT|||||||||
+P72|nc_adr<2>|I|I/O|INPUT|||||||||
+P73|refresh|O|I/O|OUTPUT|||||||||
+P74|nc_adr<3>|I|I/O|INPUT|||||||||
+P75|GND||GND||||||||||
+P76|nc_adr<4>|I|I/O|INPUT|||||||||
+P77|ram_rom_we|O|I/O|OUTPUT|||||||||
+P78|ram_rom_oe|O|I/O|OUTPUT|||||||||
+P79|rom0_ce|O|I/O|OUTPUT|||||||||
+P80|PGND||I/O||||||||||
+P81|ram0_ce|O|I/O|OUTPUT|||||||||
+P82|ram_rom_a<12>|O|I/O|OUTPUT|||||||||
+P83|TDO||TDO||||||||||
+P84|GND||GND||||||||||
+P85|ram_rom_a<13>|O|I/O|OUTPUT|||||||||
+P86|ram_rom_a<14>|O|I/O|OUTPUT|||||||||
+P87|ram_rom_a<15>|O|I/O|OUTPUT|||||||||
+P88|VCC||VCCIO||||||||||
+P89|ram_rom_a<16>|O|I/O|OUTPUT|||||||||
+P90|ram_rom_a<17>|O|I/O|OUTPUT|||||||||
+P91|ram_rom_a<18>|O|I/O|OUTPUT|||||||||
+P92|ram_a<4>|O|I/O|OUTPUT|||||||||
+P93|ram_a<5>|O|I/O|OUTPUT|||||||||
+P94|ram_a<6>|O|I/O|OUTPUT|||||||||
+P95|ram_a<7>|O|I/O|OUTPUT|||||||||
+P96|ram1_ce|O|I/O|OUTPUT|||||||||
+P97|rom1_ce|O|I/O|OUTPUT|||||||||
+P98|VCC||VCCINT||||||||||
+P99|reset_n_in|I|I/O/GSR|INPUT|||||||||
+P100|GND||GND||||||||||
+
+To preserve the pinout above for future design iterations in
+Project Navigator simply execute the (Lock Pins) process
+located under the (Implement Design) process in a toolbox named
+(Optional Implementation Tools) or invoke PIN2UCF from the
+command line. The location constraints will be written into your
+specified UCF file
+
+
