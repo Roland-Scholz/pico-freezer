@@ -6,7 +6,11 @@
 
 #include "freezer_rom.h"
 
-static uint8_t freezer_ram_data[8 * 1024];
+#define RAM_LEN 8192
+#define TRACE_LEN 8192
+
+static uint8_t freezer_ram_data[RAM_LEN];
+static uint32_t trace_table[TRACE_LEN];
 
 #define ST_DISABLED 0
 #define ST_INTERMEDIATE 1
@@ -22,6 +26,7 @@ typedef struct
     uint32_t data;
     uint32_t addr;
     uint32_t changed;
+    uint32_t *trace;
 } vars_t;
 
 volatile vars_t freezer_vars;
@@ -63,7 +68,7 @@ void dump_ram()
 
 int main()
 {
-    uint32_t a, c, s, r;
+    uint32_t a, c, s, r, i;
 
     uint32_t freq;
 
@@ -80,6 +85,13 @@ int main()
     freezer_vars.data = 0;
     freezer_vars.addr = 0;
     freezer_vars.changed = 0;
+    freezer_vars.trace = trace_table;
+
+    for (a = 0; a < RAM_LEN; a++)
+    {
+        // freezer_ram_data[a] = a & 0xff;
+        freezer_ram_data[a] = 0;
+    }
 
     multicore_launch_core1(freezer_function);
 
@@ -90,6 +102,7 @@ int main()
 
     printf("\033[2J \033[HPICO - Freezer \n");
     printf("SYSCLK: %d\n", freq);
+    dump_ram();
 
     c = freezer_vars.data;
     s = freezer_vars.state;
@@ -108,7 +121,12 @@ int main()
             r = freezer_vars.rom_bank;
 
             // dump_ram();
-            printf("$%08X:%02X, state:%02X, rom_bank: %08X\n", a, c, s, r);
+            printf("$%08X:%08X, state:%02X, rom_bank: %08X\n", a, c, s, r);
+
+            for (i = 0; i < TRACE_LEN; i++)
+            {
+                printf("%08X\n", trace_table[i]);
+            }
         }
     }
 }

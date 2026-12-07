@@ -83,10 +83,14 @@
 ;-------------------------------
 
 STOP  
-	lda vcount
-	sta wsync
-	sta COLBK
-	jmp STOP
+;	lda #0
+;	sta NMIEN
+;	sei
+;STOP1
+;	lda vcount
+;	sta wsync
+;	sta COLBK
+;	jmp STOP1
 	
       CLD	; just to be sure...
       STA REGA

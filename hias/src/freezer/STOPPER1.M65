@@ -1,0 +1,169 @@
+;-------------------------------
+;RTI PAGE: THE HARDWARE WILL "BEND" THE VECTORS
+;           TO THIS PAGE DURING FREEZER STARTUP
+;-------------------------------
+	.MACRO XRTI
+	RTI
+	RTI
+	RTI
+	RTI
+	RTI
+	RTI
+	RTI
+	RTI
+	RTI
+	RTI
+	RTI
+	RTI
+	RTI
+	RTI
+	RTI
+	RTI
+	.ENDM
+
+	XRTI
+	XRTI
+	XRTI
+	XRTI
+	XRTI
+	XRTI
+	XRTI
+	XRTI
+	XRTI
+	XRTI
+	XRTI
+	XRTI
+	XRTI
+	XRTI
+	XRTI
+	XRTI
+
+;-------------------------------
+;STOP PAGE: THE HARDWARE WILL
+;           "BEND" THE VECTORS
+;           TO THIS PAGE, HIGH
+;           BYTES ONLY.
+;-------------------------------
+       NOX  
+
+      NOP 
+      NOP 
+      NOP 
+      NOP 
+      NOP 
+      NOP 
+      NOP 
+      NOP 
+      JMP STOP
+      NOP 
+      NOP 
+      NOP 
+      NOP 
+      NOP 
+
+
+       NOX  
+       NOX  
+       NOX  
+       NOX  
+       NOX  
+       NOX  
+       NOX  
+       NOX  
+       NOX  
+       NOX  
+       NOX  
+       NOX  
+       NOX  
+       NOX  
+
+;-------------------------------
+;SAVE SYSTEM STATUS, RESET THE
+;CUSTOM CHIPS AND SHOW MENU.
+;-------------------------------
+PUT	= $E406
+PTR	= $0
+
+STOP
+;	php
+	lda #0
+	sta NMIEN
+
+loop
+	lda vcount
+	sta wsync
+	sta colbk
+	jsr dummy
+	jmp loop
+	
+dummy	rts
+
+
+
+	pla
+	jsr puthex
+	jsr newline
+
+	ldx #$ff
+	txs
+
+	lda #0
+	sta PTR
+	lda #0
+	sta PTR+1
+	
+;	ldy #0
+;fill	sta (PTR),y
+;	sec
+;	sbc #1
+;	iny
+;	bne fill
+	
+dump	ldy #0
+	lda (PTR),y
+	jsr puthex
+	inc ptr
+	bne dump 
+	lda #$9b
+	jsr putchar
+	inc ptr+1
+	lda ptr+1
+	cmp #$45
+	bne dump
+	
+	lda #$9b
+	jsr putchar
+	
+	ldy #0
+wait	lda (PTR),y
+	jmp wait
+
+puthex: pha
+	pha
+	lsr
+	lsr
+	lsr
+	lsr
+	jsr putnib
+	pla
+	and #15
+	jsr putnib
+	pla
+	rts
+	
+putnib	cmp #10
+	bcc putnib1
+	adc #6
+putnib1	adc #'0'	
+
+putchar:
+	tax
+	lda PUT+1
+	pha
+	lda PUT
+	pha
+	txa
+	rts
+	
+newline	lda #$9b
+	bne putchar
