@@ -28,7 +28,8 @@
 .equ OUTPUT_PINS, DATA_OE_MASK
 
 .equ CPU_VEC, 0x0000fff8
-.equ CPU_VEC_READ, CPU_VEC | RW_MASK | FREEZE_MASK
+.equ CPU_VEC_READ, CPU_VEC | RW_MASK | FREEZE_MASK | 1
+.equ CPU_VEC_READ_NOFREEZE, CPU_VEC | RW_MASK | 1
 .equ CPU_VEC_READ_CMP, CPU_VEC | RW_MASK
 .equ ADR_CHIPS_MASK_F800, 0x0000f800
 .equ ADR_CHIPS_MASK_FF00, 0x0000ff00
@@ -53,9 +54,11 @@
 @------------------------------------------------------------------------------------------------------------------
 .equ ADR_FREEZER_MASK_FFC0, 0x0000ffc0
 .equ ADR_FREEZER_MASK_FFF0, 0x0000fff0
-.equ ADR_CONTROL_D700, 0x0000d700 
-.equ ADR_FREEZER_ROM_BANK, 0x0000d740 
-.equ ADR_FREEZER_RAM_BANK, 0x0000d780 
+.equ ADR_CONTROL_D700, 0x0000d700
+.equ ADR_CONTROL_D710, 0x0000d710
+.equ ADR_CONTROL_D720, 0x0000d720
+.equ ADR_CONTROL_D740, 0x0000d740
+.equ ADR_CONTROL_D780, 0x0000d780
 
 .equ MASK_8K, 0x00001fff
 .equ MASK_E000, 0x0000e000
@@ -239,6 +242,9 @@ do_disabled_vector_check:
     cmp r3, r2                      @ 1
     bne wait_phi2_high              @ 2     taken / 1 not taken; no vector read
 
+    movs r2, #4                     @ 1     set mask for vector A2
+    ands r0, r2                     @ 1     mask with vector A2
+    lsls r0, r0, #2                 @ 1     shift left logical by 2
     str r0, [r7, #FREEZER_VECTOR_A2]    @ 2 
     movs r1, #FRZ_STATE_INTERM      @ 1
 
@@ -292,16 +298,17 @@ wait_phi2_high_loop:
 @============================================================
 @ 160-180ns
 do_intermediate:
+
     movs r1, #FRZ_STATE_DISABLED    @ 1     disable per default
-    ldr r2, =CPU_VEC_READ | 1       @ 2     check if vector access and A0 = high
+    ldr r2, =CPU_VEC_READ           @ 2     check if vector access and A0 = high
     ands r3, r2                     @ 1
     ldr r2, =CPU_VEC_READ_CMP | 1   @ 2
     cmp r3, r2                      @ 1
-    bne wait_phi2_high              @ 1/2   
+    bne wait_phi2_high              @ 1/2   no vec-adress, disable freezer
 
     ldr r2, =REF_MASK               @ 2
     str r2, [r6, #SIO_GPIO_OE_SET]  @ 2     drive REF low
-    movs r1, #FRZ_STATE_ENABLED     @ 1     enable freezer
+    movs r1, #FRZ_STATE_STARTUP     @ 1     enable freezer
                                     @ 14*4 = 56ns, 216-236ns
 
     movs r2, #5                     @ 1
@@ -310,15 +317,6 @@ wait_84ns:
     bne wait_84ns                   @ 2     taken / 1 final not taken
                                     @ 5*3*4 = 60ns, 276-296ns
 
-/*
-    ldr r2, =MASK_8K                @ 2     load 8K mask into r2
-    ands r0, r2                     @ 1     mask with 8K mask
-
-    ldr r2, [r7, #FREEZER_ROM]      @ 2     get pointer to freezer ROM (always first bank)
-    ldrb r0, [r0, r2]               @ 2     load freezer RAM entry indexed by masked GPIOs
-@    strb r0, [r7, #FREEZER_DATA]
-    lsls r0, r0, #16                @ 1     shift data to right position for output
-*/
 
     ldr r0, =0x00210000             @ 2
     str r0, [r6, #SIO_GPIO_OUT]     @ 2     output value
@@ -330,25 +328,64 @@ wait_84ns:
 @    str r0, [r7, #FREEZER_ADDR]     @ 2
 @    str r1, [r7, #FREEZER_CHANGED]  @ 2
 
-    b main_loop                    @ 2
-                                    @ 6*4 = 24ns, 356-376ns
+    b main_loop                      @ 2
+                                     @ 6*4 = 24ns, 356-376ns
 
 @============================================================
-@ freezer enabled respond to
+@ freezer enabled or in startup, respond to
 @ RAM : $0000-$1FFF     (8k)
 @ ROM : $2000-$3FFF     (8k)
 @ CTRL: $D70x           (read disable/ write temp-disable)
 @============================================================
 @ 160-180ns
-do_enabled:
-    movs    r2, #FRZ_STATE_STARTUP
-    cmp     r1, r2
-    bne     state_enabled
-    
+do_ena_startup:
+    movs r2, #FRZ_STATE_STARTUP     @ 2     in startup phase?
+    cmp r1, r2                      @ 1
+    bne do_enabled                  @ 1/2
+
+    ldr r2, =CPU_VEC_READ_NOFREEZE  @ 2     check if vector access and A0 = high
+    ands r3, r2                     @ 1
+    ldr r2, =CPU_VEC_READ_CMP | 1   @ 2
+    cmp r3, r2                      @ 1
+    bne do_startup_control          @ 1/2   no vec-adress, disable freezer
+
+    ldr r2, =REF_MASK               @ 2
+    str r2, [r6, #SIO_GPIO_OE_SET]  @ 2     drive REF low
+
+    movs r2, #5                     @ 1
+startup_wait_84ns:
+    subs r2, #1                     @ 1
+    bne startup_wait_84ns           @ 2     taken / 1 final not taken
+                                    @ 5*3*4 = 60ns, 276-296ns
+
+    ldr r0, =0x00200000             @ 2     output 0x20
+    str r0, [r6, #SIO_GPIO_OUT]     @ 2     output value
+
+    ldr r2, =DATA_MASK              @ 2     load DATA mask into r2
+    str r2, [r6, #SIO_GPIO_OE_SET]  @ 2     set DATA bus to output
+                                    
+
+    b main_loop                     @ 2
+
 @--------------------------------------------------
+@ check $d120
+@--------------------------------------------------
+do_startup_control:
+
+    movs r3, r0                     @ 1     get adr again
+    ldr r2, =ADR_FREEZER_MASK_FFF0  @ 2
+    ands r3, r2                     @ 1
+    ldr r2, =ADR_CONTROL_D720       @ 2     check if $d72x
+    cmp r3, r2                      @ 1
+    bne do_enabled              @ 1/2   not $d72x, continue main loop
+
+    movs r1, #FRZ_STATE_ENABLED     @ 1     set freezer state to enabled
+    b wait_phi2_high                @ 2     continue main loop
+
+@============================================================
 @ check if RAM access at $0000-$1fff (not banked yet)
-@--------------------------------------------------
-state_enabled:
+@============================================================
+do_enabled:
     ldr r2, =MASK_E000              @ 2     
     ands r3, r2                     @ 1
     beq do_enabled_ram              @ 2     taken / 1 not taken
@@ -388,9 +425,9 @@ do_enabled_control:
     movs r3, r0                     @ 1
     ldr r2, =ADR_FREEZER_MASK_FFC0  @ 2
     ands r3, r2                     @ 1
-    ldr r2, =ADR_FREEZER_ROM_BANK   @ 2
+    ldr r2, =ADR_CONTROL_D740       @ 2     check ROM bank
     cmp r3, r2                      @ 1
-    bne wait_phi2_high              @ 2 taken / 1 not taken
+    bne do_enabled_control_ram      @ 2     taken / 1 not taken
 
     movs r2, 0x03                   @ 1
     ands r0, r2                     @ 1
@@ -399,6 +436,20 @@ do_enabled_control:
     adds r0, r2                     @ 1
     str r0, [r7, #FREEZER_ROM_BANK] @ 2
 
+    b wait_phi2_high
+
+do_enabled_control_ram:
+    movs r3, r0                     @ 1
+    ldr r2, =ADR_FREEZER_MASK_FFF0  @ 2
+    ands r3, r2                     @ 1
+    ldr r2, =ADR_CONTROL_D710       @ 2     check ram status register
+    cmp r3, r2                      @ 1
+    bne do_enabled_control_ram_exit @ 2     taken / 1 not taken
+
+    ldr r2, =RW_MASK                @ 2
+    ands r0, r2                     @ 1
+    str r0, [r7, #FREEZER_STATUS_AS_RAM]
+do_enabled_control_ram_exit:
     b wait_phi2_high
 
 @--------------------------------------------------
@@ -474,16 +525,23 @@ do_enabled_ram:
 @ Entry is 13 cycles after do_enabled when RAM is selected and RW is high.
 @--------------------------------------------------
 do_enabled_ram_read:
-    mov r9, r0
     ldr r2, =MASK_8K                @ 2     mask for the 8K RAM offset
     ands r0, r2                     @ 1     r0 = RAM offset
+
+    ldr r2, [r7, #FREEZER_STATUS_AS_RAM] @ 2
+    movs r2, r2                     @ 1
+    beq do_enabled_ram_read_normal  @ 1/2
+
+    ldr r2, =#~0x10                 @ 2     load inverted vector A2 mask
+    ands r0, r2                     @ 1     mask with inverted vector A2
+    ldr r2, [r7, #FREEZER_VECTOR_A2] @ 2
+    orrs r0, r2                     @ 1     combine with inverted vector A2
+
+do_enabled_ram_read_normal:
     ldr r2, [r7, #FREEZER_RAM]      @ 2     r2 = RAM base
-@    str r0, [r7, #FREEZER_ADDR]
     ldrb r2, [r0, r2]               @ 2     r2 = RAM byte at base + offset
-@    str r2, [r7,#FREEZER_DATA]
     lsls r2, r2, #16                @ 1     align data with GPIO bits 16-23
                                     @ 16cyc/64ns, 244-264ns
-@    str r1, [r7, #FREEZER_CHANGED]
 
     movs r3, #4                     @ 1
 do_enabled_ram_read_wait:
@@ -554,18 +612,19 @@ do_temp_disabled:
     ands r3, r2                     @ 1
     ldr r2, =ADR_CONTROL_D700       @ 2 check if $d7xx
     cmp r3, r2                      @ 1
-    bne do_temp_disabled_control              @ 1/2
-
-    movs r1, #FRZ_STATE_ENABLED     @ 1
+    bne do_temp_disabled_control    @ 1/2
 
     ldr r2, =RW_MASK                @ 2
     tst r0, r2                      @ 1
-    beq wait_phi2_high              @ 1/2 write access
+    bne do_temp_disabled_disable    @ 1/2 read access
                                     @ 25cyc*4=100ns, 260-280ns
 
+    movs r1, #FRZ_STATE_ENABLED     @ 1
+    b wait_phi2_high                @ 2
+do_temp_disabled_disable:
     movs r1, #FRZ_STATE_DISABLED    @ 1
-
-    b wait_phi2_high
+do_temp_disabled_exit:
+    b wait_phi2_high                @2
 
 @--------------------------------------------------
 @ check if rom bank adress at $D740-$d77f
@@ -574,10 +633,11 @@ do_temp_disabled_control:
     movs r3, r0                     @ 1
     ldr r2, =ADR_FREEZER_MASK_FFC0  @ 2
     ands r3, r2                     @ 1
-    ldr r2, =ADR_FREEZER_ROM_BANK   @ 2
+    ldr r2, =ADR_CONTROL_D740       @ 2     check ROM bank
     cmp r3, r2                      @ 1
-    beq do_temp_disabled_control_bank              @ 2 taken / 1 not taken
+    beq do_temp_disabled_control_bank  @ 2 taken / 1 not taken
     b   wait_phi2_high
+
 do_temp_disabled_control_bank:
     movs r2, 0x03                   @ 1
     ands r0, r2                     @ 1
@@ -596,9 +656,9 @@ do_temp_disabled_control_bank:
 jump_table:
     .word do_disabled + 1           @ Address for Index 0 (+1 enforces Thumb Mode!)
     .word do_intermediate + 1       @ Address for Index 1 (+1 enforces Thumb Mode!)
-    .word do_enabled + 1            @ Address for Index 2 (+1 enforces Thumb Mode!)
+    .word do_ena_startup + 1        @ Address for Index 2 (+1 enforces Thumb Mode!)
     .word do_temp_disabled + 1      @ Address for Index 3 (+1 enforces Thumb Mode!)
-    .word do_enabled + 1            @ Address for Index 0 (+1 enforces Thumb Mode!)
+    .word do_ena_startup + 1        @ Address for Index 0 (+1 enforces Thumb Mode!)
 
 rev_table:
     .byte 0x00, 0x80, 0x40, 0xC0, 0x20, 0xA0, 0x60, 0xE0, 0x10, 0x90, 0x50, 0xD0, 0x30, 0xB0, 0x70, 0xF0
@@ -622,7 +682,7 @@ chip_adr_mask_table:
     .hword 0x071f                   @ D000 GTIA     = 5 bits
     .hword 0x07ff                   @ D100 PBI      = 8 bits 
     .hword 0x070f                   @ D200 POKEY    = 4 bits
-    .hword 0x0703                   @ D300 PIA      = 2 bits
+    .hword 0x070f                   @ D300 PIA      = 2 bits
     .hword 0x070f                   @ D400 ANTIC    = 4 bits
     .hword 0x07ff                   @ D500 Cart     = 8 bits
     .hword 0x07ff                   @ D600 unused   = 8 bits
