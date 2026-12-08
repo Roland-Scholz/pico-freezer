@@ -6,11 +6,8 @@
 
 #include "freezer_rom.h"
 
-#define RAM_LEN 8192
-#define TRACE_LEN 8192
-
+#define RAM_LEN (32 * 4096)
 static uint8_t freezer_ram_data[RAM_LEN];
-static uint32_t trace_table[TRACE_LEN];
 
 #define ST_DISABLED 0
 #define ST_INTERMEDIATE 1
@@ -20,13 +17,14 @@ static uint32_t trace_table[TRACE_LEN];
 typedef struct
 {
     uint8_t *freezer_rom;
+    uint8_t *rom_bank;
     uint8_t *freezer_ram;
+    uint8_t *ram_fix;
+    uint8_t *ram_bank;
     uint32_t state;
-    uint32_t rom_bank;
     uint32_t data;
     uint32_t addr;
     uint32_t changed;
-    uint32_t *trace;
     uint32_t vector_a2;
     uint32_t status_as_ram;
 } vars_t;
@@ -83,13 +81,14 @@ int main()
     freezer_vars.state = ST_DISABLED;
     freezer_vars.freezer_rom = freezer_rom_data;
     freezer_vars.freezer_ram = freezer_ram_data;
-    freezer_vars.rom_bank = (uint32_t)freezer_rom_data;
+    freezer_vars.rom_bank = freezer_rom_data;
     freezer_vars.data = 0;
     freezer_vars.addr = 0;
     freezer_vars.changed = 0;
-    freezer_vars.trace = trace_table;
     freezer_vars.vector_a2 = 0;
     freezer_vars.status_as_ram = 0;
+    freezer_vars.ram_bank = freezer_vars.freezer_ram;
+    freezer_vars.ram_fix = freezer_ram_data + (31 * 4096);
 
     for (a = 0; a < RAM_LEN; a++)
     {
@@ -111,7 +110,7 @@ int main()
     c = freezer_vars.data;
     s = freezer_vars.state;
     a = freezer_vars.addr;
-    r = freezer_vars.rom_bank;
+    r = (uint32_t)freezer_vars.rom_bank;
 
     while (true)
     {
@@ -122,15 +121,16 @@ int main()
             c = freezer_vars.data;
             s = freezer_vars.state;
             a = freezer_vars.addr;
-            r = freezer_vars.rom_bank;
+            r = (uint32_t)freezer_vars.rom_bank;
 
             // dump_ram();
             printf("$%08X:%08X, state:%02X, rom_bank: %08X\n", a, c, s, r);
-
+            /*
             for (i = 0; i < TRACE_LEN; i++)
             {
                 printf("%08X\n", trace_table[i]);
             }
+            */
         }
     }
 }

@@ -4,10 +4,16 @@ path=%PATH%;%CD%\..\atasm
 pushd freezer
 atasm -r -olddbob.obj LDDBOB.M65
 atasm -r -olddbol.obj LDDBOL.M65
-atasm -gbank1.lst -r -f0 -obank1.rom BANK1.M65
+
+atasm -gbank1.lst -dFREEZER2011 -dFREEZER2026 -r -f0 -obank1.rom BANK1.M65
 if not %ERRORLEVEL%==0 goto ende
-atasm -r -f0 -obank2.rom BANK2.M65
-atasm -r -f0 -obank3.rom BANK3.M65
+
+atasm -gbank2.lst -dFREEZER2011 -r -f0 -obank2.rom BANK2.M65
+if not %ERRORLEVEL%==0 goto ende
+
+atasm -gbank3.lst -dFREEZER2011 -r -f0 -obank3.rom BANK3.M65
+if not %ERRORLEVEL%==0 goto ende
+
 copy /b bank3.rom+bank1.rom+bank2.rom freezer.rom
 copy /b bank1.rom+bank2.rom+bank3.rom+bank3.rom pico_freezer.rom
 

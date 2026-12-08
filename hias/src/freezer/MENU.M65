@@ -138,7 +138,64 @@ KEY6  LDA SCREEN,Y
       RTS 
 
 ; Hias: added 'C','F','H' commands
+; Scholz: removed them
 
+.if .def FREEZER2026
+;============================================================
+; Menu for Pico-Freezer (2026)
+;============================================================
+KEYTAB .BYTE $3E ; S = save extern
+       .BYTE $38 ; F = save freezer ram
+       .BYTE $28 ; R = save ramdisk
+       .BYTE $2E ; W = swap freezer ram
+       .BYTE $17 ; Z = zero os ram
+;       .BYTE $05 ; K = CartEmu
+
+       .BYTE $2A ; E = exec extern
+       .BYTE $12 ; C = exec freezer ram
+       .BYTE $16 ; X = exec ramdisk
+       .BYTE $3F ; A = swap ramdisk
+       .BYTE $3A ; D = dos/debugger
+
+       .BYTE $21 ; space = exit freezer
+
+KEYTBL = (* - KEYTAB) - 1
+
+;       .BYTE $39 ; H = hias test command
+
+SELTAB .BYTE 0
+      .BYTE 32
+      .BYTE 64
+      .BYTE 96
+      .BYTE 128
+;      .BYTE 160
+
+      .BYTE 16
+      .BYTE 48
+      .BYTE 80
+      .BYTE 112
+      .BYTE 144
+
+;      .BYTE 146
+      .BYTE 162
+
+CMDV  .WORD AKEY-1 ; save extern
+      .WORD SFRZ-1 ; save frzram
+      .WORD DKEY-1 ; save ramdisk
+      .WORD SWAPF-1 ; swap frzram
+      .WORD CKEY-1 ; zero os ram
+;      .WORD KKEY-1 ; start cartridge emulation
+
+      .WORD BKEY-1 ; load extern
+      .WORD EFRZ-1 ; exec frzram
+      .WORD EKEY-1 ; exec ramdisk
+      .WORD SWAPR-1 ; swap ramdisk
+      .WORD DEBUG-1 ; dos/debugger
+
+.else
+;============================================================
+; Menu for Freezer 2005/2011
+;============================================================
 KEYTAB .BYTE $3E ; S = save extern
        .BYTE $38 ; F = save freezer ram
        .BYTE $28 ; R = save ramdisk
@@ -186,6 +243,7 @@ CMDV  .WORD AKEY-1 ; save extern
       .WORD EKEY-1 ; exec ramdisk
       .WORD SWAPR-1 ; swap ramdisk
       .WORD DEBUG-1 ; dos/debugger
+.endif
 
 ; old reset code changes PUPBT1
 
