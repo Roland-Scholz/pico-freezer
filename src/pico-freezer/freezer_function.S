@@ -112,9 +112,9 @@ freezer_function:
     mov r12, r2
 
 
-    ldr r2, =DATA_OE_MASK | REF_MASK
+    ldr r2, =DATA_OE_MASK
     str r2, [r6, #SIO_GPIO_OUT]             @ 2    
-    ldr r2, =ADR_OE_MASK | DATA_OE_MASK | REF_MASK
+    ldr r2, =ADR_OE_MASK | DATA_OE_MASK
     str r2, [r6, #SIO_GPIO_OE]
 
 @============================================================
@@ -122,7 +122,7 @@ freezer_function:
 @============================================================
 main_loop:
     ldr r2, =PHI2_MASK                      @ 2     wait for PHI2 low
-    ldr r3, =DATA_OE_MASK | REF_MASK
+    ldr r3, =DATA_OE_MASK
 
     str r1, [r7, #FREEZER_STATE]            @ 2     commit state before the next dispatch
 
@@ -133,7 +133,7 @@ main_phi2_low_loop:
     
     str r3, [r6, #SIO_GPIO_OUT]             @ 2     set DATA_OE high
 
-    ldr r3, =ADR_OE_MASK | DATA_OE_MASK | REF_MASK  @ 2 
+    ldr r3, =ADR_OE_MASK | DATA_OE_MASK     @ 2 
     str r3, [r6, #SIO_GPIO_OE]              @ 2     make output pins
 
     ldr r2, =RST_MASK                       @ 2     check reset
@@ -313,7 +313,7 @@ do_intermediate:
     bne wait_phi2_high              @ 1/2   no vec-adress, disable freezer
 
     ldr r2, =REF_MASK               @ 2
-    str r2, [r6, #SIO_GPIO_OUT_CLR]  @ 2     drive REF low
+    str r2, [r6, #SIO_GPIO_OE_SET]  @ 2     drive REF low
     movs r1, #FRZ_STATE_STARTUP     @ 1     enable freezer
                                     @ 14*4 = 56ns, 216-236ns
 
@@ -359,7 +359,7 @@ do_ena_startup:
     bne do_startup_control          @ 1/2   no vec-adress, disable freezer
 
     ldr r2, =REF_MASK               @ 2
-    str r2, [r6, #SIO_GPIO_OUT_CLR] @ 2     drive REF low
+    str r2, [r6, #SIO_GPIO_OE_SET]  @ 2     drive REF low
 
     movs r2, #5                     @ 1
 startup_wait_84ns:
@@ -492,7 +492,7 @@ do_enabled_rom:
     beq wait_phi2_high              @ 1/2   exit if low
 
     ldr r2, =REF_MASK               @ 2     drive REF low
-    str r2, [r6, #SIO_GPIO_OUT_CLR]  @ 1
+    str r2, [r6, #SIO_GPIO_OE_SET]  @ 1
 
     ldr r2, =MASK_8K                @ 2
     ands r0, r2                     @ 1
@@ -522,7 +522,7 @@ do_enabled_rom_wait:
 do_enabled_ram:   
 
     ldr r2, =REF_MASK               @ 2     drive REF low
-    str r2, [r6, #SIO_GPIO_OUT_CLR]  @ 2
+    str r2, [r6, #SIO_GPIO_OE_SET]  @ 2
 
     ldr r2, =RW_MASK                @ 2     check if RW high
     tst r0, r2                      @ 1
