@@ -5,7 +5,9 @@
 #include "hardware/vreg.h"
 
 #include "freezer_rom.h"
+#include "oldos_rom.h"
 
+// 32 pages a 4k = 128k freezer ram
 #define RAM_LEN (32 * 4096)
 static uint8_t freezer_ram_data[RAM_LEN];
 
@@ -27,6 +29,7 @@ typedef struct
     uint32_t changed;
     uint32_t vector_a2;
     uint32_t status_as_ram;
+    uint8_t *oldos_rom;
 } vars_t;
 
 volatile vars_t freezer_vars;
@@ -43,6 +46,11 @@ void init_all_gpios_as_input()
 
     // Set direction of all GPIOs to input simultaneously (0 = Input, 1 = Output)
     gpio_set_dir_all_bits(0x00000000);
+
+    for (uint pin = 0; pin < 30; pin++)
+    {
+        gpio_pull_up(pin);
+    }
 }
 
 void dump_ram()
@@ -89,6 +97,7 @@ int main()
     freezer_vars.status_as_ram = 0;
     freezer_vars.ram_bank = freezer_vars.freezer_ram;
     freezer_vars.ram_fix = freezer_ram_data + (31 * 4096);
+    freezer_vars.oldos_rom = oldos_rom_data;
 
     for (a = 0; a < RAM_LEN; a++)
     {

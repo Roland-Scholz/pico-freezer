@@ -86,6 +86,7 @@ STOP
 ;	lda #0
 ;	sta NMIEN
 ;	sei
+;	STA STUCPL
 ;STOP1
 ;	lda vcount
 ;	sta wsync

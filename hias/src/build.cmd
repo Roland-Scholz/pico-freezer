@@ -18,6 +18,7 @@ copy /b bank3.rom+bank1.rom+bank2.rom freezer.rom
 copy /b bank1.rom+bank2.rom+bank3.rom+bank3.rom pico_freezer.rom
 
 powershell.exe -File "C:\github\pico-freezer\src\pico-freezer\convert_c.ps1" -InputFile pico_freezer.rom -OutputFile "C:\github\pico-freezer\src\pico-freezer\freezer_rom.h" -ArrayName freezer_rom_data
+powershell.exe -File "C:\github\pico-freezer\src\pico-freezer\convert_c.ps1" -InputFile ..\oldos.rom -OutputFile "C:\github\pico-freezer\src\pico-freezer\oldos_rom.h" -ArrayName oldos_rom_data
 
 rem cd ..
 rem atasm -r -osetbnk8.rom setbank.src
